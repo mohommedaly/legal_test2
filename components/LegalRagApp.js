@@ -48,6 +48,7 @@ export default function LegalRagApp() {
 
     const textareaRef = useRef(null);
     const scrollRef = useRef(null);
+    const stickToBottom = useRef(true); // false once the user scrolls up to read
 
     const hideSuggestions = useCallback(() => {
         setSuggestions([]);
@@ -193,7 +194,17 @@ export default function LegalRagApp() {
         document.title = title === 'New conversation' ? 'Legal RAG — Indian Statute Research' : `${title} — Legal RAG`;
     }, [session?.title]);
 
+    const followAnswer = useCallback(() => {
+        const el = scrollRef.current;
+        if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
+    }, []);
+    const onScroll = (e) => {
+        const el = e.currentTarget;
+        stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    };
+
     useEffect(() => {
+        stickToBottom.current = true;
         if (scrollRef.current) scrollRef.current.scrollTop = hasMessages ? scrollRef.current.scrollHeight : 0;
     }, [chat.activeId, messages.length, busy, hasMessages]);
 
@@ -281,7 +292,7 @@ export default function LegalRagApp() {
 
                 <div className="workspace-body">
                     <section className="chat-view">
-                        <div ref={scrollRef} className={`chat-scroll${hasMessages ? ' has-messages' : ''}`}>
+                        <div ref={scrollRef} onScroll={onScroll} className={`chat-scroll${hasMessages ? ' has-messages' : ''}`}>
                             {!hasMessages && (
                                 <div className="welcome">
                                     <p className="eyebrow">Indian statute research</p>
@@ -310,6 +321,7 @@ export default function LegalRagApp() {
                                         onSources={() => setSources(sources?.key === key ? null : { key, citations: messageCitations(msg) })}
                                         speaking={speakingKey === key}
                                         onSpeak={() => readAloud(key, messageText(msg))}
+                                        onProgress={followAnswer}
                                     />
                                 );
                             })}

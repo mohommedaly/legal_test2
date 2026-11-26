@@ -140,7 +140,7 @@ export function useSessions({ onViewChange, onAnswer }) {
                 }
                 const text = data.answer || data.text || 'No response generated.';
                 const sources = data.sources || data.citations || data.chunks || [];
-                append({ role: 'bot', text, content: text, sources, model, timestamp: new Date().toISOString() });
+                append({ role: 'bot', animate: true, text, content: text, sources, model, timestamp: new Date().toISOString() });
                 const answered = sessionsRef.current.find((s) => s.id === id);
                 if (answered && activeRef.current === id) onAnswer(`${id}:${answered.messages.length - 1}`, sources);
             } catch (error) {

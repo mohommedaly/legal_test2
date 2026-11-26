@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { messageCitations, messageText } from '../utils/chat';
 import Markdown from './Markdown';
 import { Book, Copy, Scale, Speaker } from './icons';
+import { useReveal } from './useReveal';
 
-export function Message({ msg, sourcesActive, onSources, speaking, onSpeak }) {
+export function Message({ msg, sourcesActive, onSources, speaking, onSpeak, onProgress }) {
     const [copied, setCopied] = useState(false);
     const isUser = msg.role === 'user';
     const text = messageText(msg);
     const citations = messageCitations(msg);
+    const { visible, typing, finish } = useReveal(msg, text, onProgress);
     const time = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
 
     const copy = () => {
@@ -26,8 +28,13 @@ export function Message({ msg, sourcesActive, onSources, speaking, onSpeak }) {
                     <strong>{isUser ? 'You' : 'Legal RAG'}</strong>
                     <span>{time}</span>
                 </div>
-                <div className="message-bubble">{isUser ? <p>{text}</p> : <Markdown text={text} />}</div>
-                {!isUser && !msg.isError && (
+                <div className={`message-bubble${!isUser && typing ? ' streaming' : ''}`}>{isUser ? <p>{text}</p> : <Markdown text={visible} />}</div>
+                {!isUser && typing && (
+                    <div className="message-actions-bar">
+                        <button className="btn-msg-action" type="button" onClick={finish}><span>Show full answer</span></button>
+                    </div>
+                )}
+                {!isUser && !msg.isError && !typing && (
                     <div className="message-actions-bar">
                         {citations.length > 0 && (
                             <button className={`btn-msg-action sources-btn${sourcesActive ? ' active' : ''}`} type="button" title="Show the provisions this answer relies on" onClick={onSources}>
@@ -48,12 +55,23 @@ export function Message({ msg, sourcesActive, onSources, speaking, onSpeak }) {
 }
 
 export function Typing() {
+    const [seconds, setSeconds] = useState(0);
+    useEffect(() => {
+        const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+        return () => clearInterval(timer);
+    }, []);
+    // Based on elapsed time only: the backend does not report its progress
+    const label = seconds < 8 ? 'Searching the statutes' : seconds < 30 ? 'Preparing the answer' : 'Still working';
+
     return (
         <div className="message-row bot">
-            <div className="message-avatar" aria-hidden="true"><Scale /></div>
+            <div className="message-avatar thinking" aria-hidden="true"><Scale /></div>
             <div className="message-body-wrap">
-                <div className="message-meta"><strong>Legal RAG</strong><span>Searching the statutes…</span></div>
-                <div className="typing-bubble"><div className="typing-dot" /><div className="typing-dot" /><div className="typing-dot" /></div>
+                <div className="message-meta"><strong>Legal RAG</strong></div>
+                <div className="thinking-line" role="status">
+                    <span className="thinking-text">{label}…</span>
+                    <span className="thinking-time" aria-hidden="true">{seconds}s</span>
+                </div>
             </div>
         </div>
     );
