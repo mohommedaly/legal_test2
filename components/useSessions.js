@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../utils/api';
+import { askQuestion, clearMessages, createSession, deleteAllSessions, deleteSession, getMessages, getSessions } from '../utils/api';
 import { NEW_TITLE, messageText } from '../utils/chat';
 
 /** Conversations, the active one, and asking questions. State mirrors what the backend stores. */
@@ -31,7 +31,7 @@ export function useSessions({ onViewChange, onAnswer }) {
         // The server saves a turn only once it is answered, so don't reload over a pending one
         if (pendingRef.current === id) return;
         try {
-            const res = await apiFetch(`/api/sessions/${id}/messages`);
+            const res = await getMessages(id);
             if (res.ok) {
                 const messages = await res.json();
                 patch(id, () => ({ messages: messages || [] }));
@@ -46,11 +46,7 @@ export function useSessions({ onViewChange, onAnswer }) {
         commit([{ id, title: NEW_TITLE, createdAt: new Date().toISOString(), messages: [] }, ...sessionsRef.current]);
         show(id);
         try {
-            await apiFetch('/api/sessions', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id, title: NEW_TITLE }),
-            });
+            await createSession(id, NEW_TITLE);
         } catch (e) {
             console.warn('Error creating session on server:', e);
         }
@@ -62,7 +58,7 @@ export function useSessions({ onViewChange, onAnswer }) {
         (async () => {
             let list = [];
             try {
-                const res = await apiFetch('/api/sessions');
+                const res = await getSessions();
                 if (res.ok) list = await res.json();
             } catch (e) {
                 console.warn('Failed to load sessions from server:', e);
@@ -76,7 +72,7 @@ export function useSessions({ onViewChange, onAnswer }) {
     const remove = useCallback(async (id) => {
         commit(sessionsRef.current.filter((s) => s.id !== id));
         try {
-            await apiFetch(`/api/sessions/${id}`, { method: 'DELETE' });
+            await deleteSession(id);
         } catch (e) {
             console.warn('Error deleting session on server:', e);
         }
@@ -91,7 +87,7 @@ export function useSessions({ onViewChange, onAnswer }) {
         patch(id, () => ({ messages: [], message_count: 0, title: NEW_TITLE }));
         onViewChange();
         try {
-            await apiFetch(`/api/sessions/${id}/messages`, { method: 'DELETE' });
+            await clearMessages(id);
         } catch (e) {
             console.warn('Error clearing session on server:', e);
         }
@@ -100,7 +96,7 @@ export function useSessions({ onViewChange, onAnswer }) {
     const clearAll = useCallback(async () => {
         if (!window.confirm('Are you sure you want to delete all saved conversations? This cannot be undone.')) return;
         try {
-            await apiFetch('/api/sessions', { method: 'DELETE' });
+            await deleteAllSessions();
         } catch (e) {
             console.warn('Error clearing all sessions on server:', e);
         }
@@ -127,12 +123,7 @@ export function useSessions({ onViewChange, onAnswer }) {
 
         (async () => {
             try {
-                // No model_name is sent: the backend uses OLLAMA_MODEL from backend/.env.
-                const res = await apiFetch('/api/ask', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ session_id: id, question, query: question, provider: model, model, history }),
-                });
+                const res = await askQuestion({ sessionId: id, question, model, history });
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}));
                     throw new Error(err.detail || `Server responded with status ${res.status}`);

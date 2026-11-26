@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../utils/api';
+import { getDocumentStats, uploadDocuments } from '../utils/api';
 
 /** Library statistics, plus the attached files waiting to be added. */
 export function useLibrary() {
@@ -11,7 +11,7 @@ export function useLibrary() {
 
     const refresh = useCallback(async () => {
         try {
-            const res = await apiFetch('/api/documents/stats');
+            const res = await getDocumentStats();
             if (!res.ok) return;
             const data = await res.json();
             setStats({
@@ -35,12 +35,10 @@ export function useLibrary() {
 
     const upload = useCallback(async () => {
         if (files.length === 0) return;
-        const form = new FormData();
-        files.forEach((f) => form.append('files', f, f.name));
         setUploading(true);
         setStatus(`Indexing ${files.length} file${files.length === 1 ? '' : 's'}…`);
         try {
-            const res = await apiFetch('/api/documents/upload', { method: 'POST', body: form });
+            const res = await uploadDocuments(files);
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 const detail = typeof data.detail === 'string' ? data.detail
